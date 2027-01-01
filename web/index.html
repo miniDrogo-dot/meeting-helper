@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会议助手</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="seg" role="radiogroup" aria-label="在哪里用">
+    <button id="mCall" role="radio">线上会议</button><button id="mRoom" role="radio">面对面</button>
+  </div>
+  <button id="go" class="go" disabled>开始听</button>
+  <div id="meters" hidden>
+    <label>麦克风<i><b id="lvMic"></b></i></label>
+    <label id="pcM">电脑声音<i><b id="lvPc"></b></i></label>
+  </div>
+  <div id="gap" aria-live="polite"></div>
+  <span class="grow"></span>
+  <button id="save" class="quiet" hidden>存成文字</button>
+  <button id="clear" class="quiet" hidden>清空</button>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <section id="cap" aria-label="字幕">
+    <div id="ask" hidden></div>
+    <div id="setup" hidden></div>
+    <div id="lines"></div>
+    <button id="down" hidden>回到最新</button>
+  </section>
+  <aside id="side">
+    <section id="p-speak" class="pane"></section>
+    <section id="p-sum" class="pane" hidden></section>
+    <section id="p-notes" class="pane" hidden></section>
+    <section id="p-prac" class="pane" hidden></section>
+    <section id="p-set" class="pane" hidden></section>
+  </aside>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="phrases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

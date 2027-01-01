@@ -1,0 +1,21 @@
+# build output
+/dist/
+*.exe
+*.dll
+*.syso
+/MeetingHelper
+# fetched by scripts, see docs/BUILDING.md
+/assets/campplus.onnx
+/assets/silero_vad.onnx
+# personal data must never be committed
+/personal/
+/data/
+/models/
+voice.json
+settings.json
+running.json
+bank.json
+log.txt
+我的资料.md
+我的题库.json
+*会议记录*

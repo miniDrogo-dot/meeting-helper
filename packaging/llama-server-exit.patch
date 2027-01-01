@@ -1,0 +1,21 @@
+--- a/tools/server/main.cpp
++++ b/tools/server/main.cpp
+@@ -1,5 +1,17 @@
++#include <cstdio>
++#ifdef _WIN32
++#include <windows.h>
++#endif
++
+ int llama_server(int argc, char ** argv);
+ 
+ int main(int argc, char ** argv) {
+-    return llama_server(argc, argv);
++    int rc = llama_server(argc, argv);
++#ifdef _WIN32
++    // MinGW builds can hang in DLL destructors while exiting, so leave at once.
++    fflush(stdout);
++    fflush(stderr);
++    TerminateProcess(GetCurrentProcess(), (UINT) rc);
++#endif
++    return rc;
+ }
