@@ -25,7 +25,7 @@ import (
 	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 //go:embed web
 var webFS embed.FS
@@ -209,7 +209,7 @@ func (a *App) run(c cmd) (any, error) {
 			a.chat.Stop()
 		case "asr":
 			if a.asr != nil {
-				return nil, fmt.Errorf("语音识别正在用，删不了。要删的话，关掉程序后删数据文件夹里的 models")
+				return nil, fmt.Errorf("语音识别正在用，删不了。要删的话，关掉程序后删数据文件夹里�?models")
 			}
 			a.asrState = "none"
 		}
@@ -224,7 +224,7 @@ func (a *App) run(c cmd) (any, error) {
 		a.Relabel(c.ID, c.Text)
 	case "zh2en":
 		if !a.models.Has("mt") {
-			return nil, fmt.Errorf("要先下载“中英翻译”模型")
+			return nil, fmt.Errorf("要先下载“中英翻译”模�?)
 		}
 		return a.toEnglish(c.Text)
 	case "polish":
@@ -235,6 +235,8 @@ func (a *App) run(c cmd) (any, error) {
 		return nil, a.Analyse()
 	case "review":
 		return a.Review(c.Question, c.Points, c.Text)
+	case "cue":
+		return a.Cue(c.Question, c.Points)
 	case "notes":
 		a.mu.Lock()
 		t := a.notes
@@ -354,7 +356,7 @@ func openWindow(url string) {
 		}
 	}
 	if err := openDefault(url); err != nil {
-		messageBox("没找到浏览器。请把这个网址粘到 Edge 或 Chrome 里打开：\n" + url)
+		messageBox("没找到浏览器。请把这个网址粘到 Edge �?Chrome 里打开：\n" + url)
 	}
 }
 
@@ -386,7 +388,7 @@ func copyAssets() error {
 
 func fatal(err error) {
 	logf("fatal: %v", err)
-	messageBox("会议助手打不开：" + err.Error() + "\n\n请先把压缩包完整解压，再从解压后的文件夹里打开。")
+	messageBox("会议助手打不开�? + err.Error() + "\n\n请先把压缩包完整解压，再从解压后的文件夹里打开�?)
 	os.Exit(1)
 }
 
@@ -497,16 +499,16 @@ func (a *App) selfTest() string {
 	var b strings.Builder
 	say := func(f string, v ...any) { fmt.Fprintf(&b, f+"\n", v...) }
 	say("会议助手 %s 自检  %s", version, time.Now().Format("2006-01-02 15:04"))
-	say("处理器线程 %d，内存 %.1f GB", cpuCount(), float64(totalRAM())/(1<<30))
+	say("处理器线�?%d，内�?%.1f GB", cpuCount(), float64(totalRAM())/(1<<30))
 	x := readWav("assets/selftest.wav")
 	if len(x) == 0 {
-		say("✗ 测试录音读不出来")
+		say("�?测试录音读不出来")
 		return b.String()
 	}
 	secs := float64(len(x)) / rate
 	v, err := newVAD()
 	if err != nil {
-		say("✗ 语音检测：%v", err)
+		say("�?语音检测：%v", err)
 		return b.String()
 	}
 	var got []Segment
@@ -518,7 +520,7 @@ func (a *App) selfTest() string {
 	s.Push(append(append([]float32{}, x...), make([]float32, rate)...))
 	s.Flush()
 	sherpa.DeleteVoiceActivityDetector(v)
-	say("%s 语音检测：找到 %d 句（应该是 4 句）", mark(len(got) == 4), len(got))
+	say("%s 语音检测：找到 %d 句（应该�?4 句）", mark(len(got) == 4), len(got))
 	if len(got) == 4 {
 		e := make([][]float32, 4)
 		t := time.Now()
@@ -526,13 +528,13 @@ func (a *App) selfTest() string {
 			e[i] = a.spk.Embed(g.Samples)
 		}
 		same, diff := min(cosine(e[0], e[2]), cosine(e[1], e[3])), max(cosine(e[0], e[1]), cosine(e[2], e[3]), cosine(e[0], e[3]))
-		say("%s 认声音：同一个人 %.2f，不同人 %.2f，每句 %d 毫秒", mark(same > 0.6 && diff < 0.5), same, diff, time.Since(t).Milliseconds()/4)
+		say("%s 认声音：同一个人 %.2f，不同人 %.2f，每�?%d 毫秒", mark(same > 0.6 && diff < 0.5), same, diff, time.Since(t).Milliseconds()/4)
 	}
 	a.mu.Lock()
 	asr, st := a.asr, a.asrState
 	a.mu.Unlock()
 	if asr == nil {
-		say("– 语音识别：%s", map[string]string{"none": "模型还没下载", "loading": "还在加载"}[st]+func() string {
+		say("�?语音识别�?s", map[string]string{"none": "模型还没下载", "loading": "还在加载"}[st]+func() string {
 			if st != "none" && st != "loading" {
 				return st
 			}
@@ -545,11 +547,11 @@ func (a *App) selfTest() string {
 			text += asr.Transcribe(g.Samples) + " "
 		}
 		d := time.Since(t).Seconds()
-		say("%s 语音识别：%.1f 秒的录音用了 %.1f 秒", mark(sameWords(selfTestWords, text) > 0.7 && d < secs*0.6), secs, d)
-		say("   听到：%s", text)
+		say("%s 语音识别�?.1f 秒的录音用了 %.1f �?, mark(sameWords(selfTestWords, text) > 0.7 && d < secs*0.6), secs, d)
+		say("   听到�?s", text)
 	}
 	if !a.models.Has("mt") {
-		say("– 翻译：模型还没下载")
+		say("�?翻译：模型还没下�?)
 	} else {
 		t := time.Now()
 		_, err := a.toChinese("Hello.")
@@ -558,38 +560,38 @@ func (a *App) selfTest() string {
 		zh, err2 := a.toChinese("Can you send me the updated drawings by Friday afternoon?")
 		d := time.Since(t).Seconds()
 		if err != nil || err2 != nil {
-			say("✗ 翻译：%v %v", err, err2)
+			say("�?翻译�?v %v", err, err2)
 		} else {
-			say("%s 翻译：启动 %.1f 秒，一句 %.1f 秒", mark(d < 5 && hasLetter(zh)), load, d)
+			say("%s 翻译：启�?%.1f 秒，一�?%.1f �?, mark(d < 5 && hasLetter(zh)), load, d)
 			say("   %s", zh)
 			t = time.Now()
-			en, err := a.toEnglish("我觉得排水那部分还需要再核对一下，周五之前我可以给你结果。")
+			en, err := a.toEnglish("我觉得排水那部分还需要再核对一下，周五之前我可以给你结果�?)
 			if err != nil {
-				say("✗ 中文变英文：%v", err)
+				say("�?中文变英文：%v", err)
 			} else {
-				say("%s 中文变英文：%.1f 秒", mark(len(words(en)) > 4), time.Since(t).Seconds())
+				say("%s 中文变英文：%.1f �?, mark(len(words(en)) > 4), time.Since(t).Seconds())
 				say("   %s", en)
 			}
 		}
 	}
 	if !a.models.Has("chat") {
-		say("– 会议分析：模型还没下载")
+		say("�?会议分析：模型还没下�?)
 	} else {
 		t := time.Now()
 		p, err := a.Polish("我想确认一下截止日期是不是周五")
 		if err != nil {
-			say("✗ 会议分析：%v", err)
+			say("�?会议分析�?v", err)
 		} else {
-			say("%s 会议分析模型：第一次回答用了 %.1f 秒（包括启动）", mark(len(p) == 2), time.Since(t).Seconds())
+			say("%s 会议分析模型：第一次回答用�?%.1f 秒（包括启动�?, mark(len(p) == 2), time.Since(t).Seconds())
 			for _, i := range p {
-				say("   %s（%s）", i.En, i.Zh)
+				say("   %s�?s�?, i.En, i.Zh)
 			}
 		}
 	}
 	mics, outs := listDevices(malgo.Capture), listDevices(malgo.Playback)
-	say("%s 麦克风 %d 个，扬声器或耳机 %d 个", mark(len(mics) > 0 && len(outs) > 0), len(mics), len(outs))
+	say("%s 麦克�?%d 个，扬声器或耳机 %d �?, mark(len(mics) > 0 && len(outs) > 0), len(mics), len(outs))
 	for _, src := range []string{"mic", "pc"} {
-		name := map[string]string{"mic": "麦克风", "pc": "电脑声音"}[src]
+		name := map[string]string{"mic": "麦克�?, "pc": "电脑声音"}[src]
 		var mu sync.Mutex
 		pk := 0.0
 		dev := a.set.Mic
@@ -598,14 +600,14 @@ func (a *App) selfTest() string {
 		}
 		c, err := openCapture(src, dev, func(x []float32) { mu.Lock(); pk = max(pk, rms(x)); mu.Unlock() })
 		if err != nil {
-			say("✗ %s：打不开（%v）", name, err)
+			say("�?%s：打不开�?v�?, name, err)
 			continue
 		}
 		time.Sleep(1500 * time.Millisecond)
 		c.Close()
-		say("✓ %s：能打开，刚才的音量 %.4f", name, pk)
+		say("�?%s：能打开，刚才的音量 %.4f", name, pk)
 	}
-	say("这份报告不含你说过的话，可以放心发给 Claude。")
+	say("这份报告不含你说过的话，可以放心发给 Claude�?)
 	return b.String()
 }
 
@@ -613,7 +615,7 @@ const selfTestWords = "good morning everyone the survey data came in last week t
 
 func mark(ok bool) string {
 	if ok {
-		return "✓"
+		return "�?
 	}
-	return "✗"
+	return "�?
 }

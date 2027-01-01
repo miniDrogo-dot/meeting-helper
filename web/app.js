@@ -17,7 +17,7 @@ const gb=n=>n>9e8?(n/1e9).toFixed(1)+" GB":Math.round(n/1e6)+" MB";
 async function copy(t){try{await navigator.clipboard.writeText(t);toast("已复制")}catch{toast("复制不了，请手动选中")}}
 
 // ---- tabs ----
-const TABS=[["cap","字幕"],["speak","帮我开口"],["sum","会议分析"],["notes","我的资料"],["prac","面试排练"],["set","设置"]];
+const TABS=[["cap","字幕"],["speak","帮我开口"],["sum","会议分析"],["notes","我的资料"],["prac","面试提示"],["set","设置"]];
 $("tabs").innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" class="${k==="cap"?"only":""}">${n}</button>`).join("");
 function show(k){
   tab=k;document.querySelector("main").className=k==="cap"?"cap":"";
@@ -171,14 +171,27 @@ $("ntFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("nt").va
 $("ntTry").onkeydown=async e=>{if(e.key!=="Enter")return;const c=await run("lookup",{text:e.target.value}).catch(x=>toast(x.message));$("ntOut").innerHTML=c?.length?c.map(x=>`<h2>${esc(x.title)}</h2><ul>${x.facts.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>`).join(""):"<p class=note style='margin-top:8px'>没找到相关的。可以把问题里的词加到那个话题的“关键词”里，再点保存。</p>"};
 
 // ---- interview rehearsal (face to face only) ----
-let bank=null;const prac={on:false,cur:null,hide:false,open:false,answer:new Map,from:0,t0:0,ms:0,done:null};let pT;
+let bank=null;const prac={on:false,cur:null,hide:false,open:false,answer:new Map,from:0,t0:0,ms:0,done:null,usePts:true,useLLM:false,llm:null,llmBusy:false,llmErr:""};let pT;
 async function loadBank(){bank=await run("bank");bank.questions.forEach((q,i)=>{q.id=q.id||"q"+i;q.kw=q.kw||q.q.toLowerCase().match(/[a-z]{4,}/g)?.map(w=>[w,1.5])||[];q.rx=q.kw.map(([p,w])=>[new RegExp("(^|[^a-z0-9])"+p.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^a-z0-9])","i"),w])})}
 const score=t=>bank.questions.map(q=>({q,s:q.rx.reduce((a,[r,w])=>a+(r.test(t)?w:0),0)})).filter(o=>o.s>=3).sort((a,b)=>b.s-a.s);
-function pick(q){prac.cur=q;prac.open=false;prac.answer=new Map;prac.from=Date.now()-1500;prac.ms=0;prac.t0=0;prac.done=null;drawPrac()}
+function pick(q){prac.cur=q;prac.open=false;prac.answer=new Map;prac.from=Date.now()-1500;prac.ms=0;prac.t0=0;prac.done=null;prac.llm=null;prac.llmErr="";drawPrac();maybeCue()}
+async function maybeCue(){
+  if(!prac.useLLM||!prac.cur||prac.llm||prac.llmBusy)return;
+  if(!model("chat").ready){prac.llmErr="LLM 提示要先在设置里下载“会议分析”模型。";drawPrac();return}
+  prac.llmBusy=true;const q=prac.cur;drawPrac();
+  try{const cues=await run("cue",{question:q.q,points:(q.pts||[]).join("\n")});if(prac.cur===q)prac.llm=cues}
+  catch(e){if(prac.cur===q)prac.llmErr=e.message}
+  prac.llmBusy=false;drawPrac();
+}
+const modeHtml=()=>`<div class="row" style="gap:16px;margin:8px 0"><label class="row note"><input type="checkbox" id="prUsePts" ${prac.usePts?"checked":""}> 我准备的要点</label><label class="row note"><input type="checkbox" id="prUseLLM" ${prac.useLLM?"checked":""}> LLM 实时提示</label></div>`;
+function modeBind(){const a=$("prUsePts"),b=$("prUseLLM");if(a)a.onchange=e=>{prac.usePts=e.target.checked;drawPrac()};if(b)b.onchange=e=>{prac.useLLM=e.target.checked;if(prac.useLLM)maybeCue();drawPrac()}}
 const said=()=>[...prac.answer.values()].join(" ");
 function pracLine(l,fresh){
-  if(!prac.on||!bank||S.mode!=="room")return;
-  if(l.who==="other"){prac.answer.delete(l.id);if(fresh&&!prac.cur){const m=score(l.text);if(m.length){pick(m[0].q);prac.from=l.at}}return}
+  if(!prac.on||!bank)return;
+  if(l.who==="other"){prac.answer.delete(l.id);if(fresh){const m=score(l.text);
+    if(m.length&&m[0].q!==prac.cur){pick(m[0].q);prac.from=l.at}
+    else if(!m.length&&prac.useLLM&&/\?\s*$/.test(l.text.trim())&&l.text.trim().split(/\s+/).length>=4){pick({id:"live",q:l.text.trim(),zh:"现场题目",pts:[]});prac.from=l.at}
+  }return}
   if(!prac.cur||prac.done||l.at<prac.from)return;
   if(!prac.t0&&!prac.ms){prac.t0=Math.min(Date.now(),l.at);tick()}
   prac.answer.set(l.id,l.text);const e=$("prAns");if(e)e.textContent=said();
@@ -196,19 +209,22 @@ function measure(){
 async function drawPrac(){
   const p=$("p-prac");
   if(!bank)try{await loadBank()}catch(e){p.innerHTML=`<p class=err>${esc(e.message)}</p>`;return}
-  if(S.settings.mode!=="room"){prac.on=false;p.innerHTML=`<h2>面试排练</h2><p>排练是和一个人坐在一起练：对方读题，程序找到对应的题目，你来答。只在“面对面”模式里有，线上会议时不出现。</p><button class="main" id="prRoom">换到面对面</button>`;$("prRoom").onclick=()=>{setMode("room")};return}
-  if(!S.voice){p.innerHTML=`<h2>面试排练</h2><p>要先录一段你的声音，程序才能分清谁在读题、谁在回答。</p><button class="main" data-enroll>开始录</button>`;return}
-  if(!prac.on||!S.listening){p.innerHTML=`<h2>面试排练</h2><p>对方用英文读一道题，程序找到它、给你提示并计时，答完有反馈。也可以一个人练，让电脑念题。</p><p class="note">只用来练习。提示是你自己准备的要点，正式面试时不要开着。</p><div class="row"><button class="main" id="prOn" ${S.asr!=="ready"?"disabled":""}>开始排练</button></div>${bankHtml()}`;
-    $("prOn").onclick=async()=>{prac.on=true;prac.cur=null;$("ask").hidden=true;if(!S.listening||S.mode!=="room")await go("start",{text:"room"});drawPrac()};bankBind();return}
+  if(S.settings.mode==="room"&&!S.voice){p.innerHTML=`<h2>面试提示</h2><p>面对面时要先录一段你的声音，程序才能分清谁在读题、谁在回答。线上会议不用录，靠麦克风和电脑声音分开。</p><button class="main" data-enroll>开始录</button>`;return}
+  if(!prac.on||!S.listening){p.innerHTML=`<h2>面试提示</h2><p>对方用英文问一道题，程序找到它、给你提示并计时。面对面和线上会议都能用。也可以一个人练，让电脑念题。</p>${modeHtml()}<p class="note">两种提示可以只开一种，也可以都开。正式面试要用，先告诉面试官。</p><div class="row"><button class="main" id="prOn" ${S.asr!=="ready"?"disabled":""}>开始</button></div>${bankHtml()}`;
+    $("prOn").onclick=async()=>{prac.on=true;prac.cur=null;$("ask").hidden=true;if(!S.listening)await go("start",{text:S.settings.mode});drawPrac()};modeBind();bankBind();return}
   const q=prac.cur;
-  if(!q){p.innerHTML=`<h2>等题目</h2><p>请对方用英文读一道题，或者：</p><div class="row"><button class="main" id="prRand">随机出一题</button><button id="prEnd">结束排练</button></div>${bankHtml()}`;$("prRand").onclick=()=>pick(rand());$("prEnd").onclick=()=>{prac.on=false;drawPrac()};bankBind();return}
+  if(!q){p.innerHTML=`<h2>等题目</h2><p>请对方用英文问一道题，或者：</p>${modeHtml()}<div class="row"><button class="main" id="prRand">随机出一题</button><button id="prEnd">结束</button></div>${bankHtml()}`;$("prRand").onclick=()=>pick(rand());$("prEnd").onclick=()=>{prac.on=false;drawPrac()};modeBind();bankBind();return}
   const d=prac.done,shut=prac.hide&&!prac.open&&!d;
   p.innerHTML=`<p class="note">${esc(q.group||"")} ${esc(q.zh||"")}</p><h2 style="font-size:20px;margin:0 0 8px" lang="en">${esc(q.q)}</h2>
-  <div class="row"><button id="prRead">念出题目</button><label class="row note"><input type="checkbox" id="prHide" ${prac.hide?"checked":""}> 先遮住提示</label></div>
+  <div class="row"><button id="prRead">念出题目</button><label class="row note"><input type="checkbox" id="prHide" ${prac.hide?"checked":""}> 先遮住提示</label></div>${modeHtml()}
   ${d?"":`<div class="row" style="margin:12px 0"><div id="prClk" class="clock">0:00</div><button class="main" id="prDone">答完了</button></div><p class="note">你开口后自动计时。1 分半变绿，2 分钟变红。</p>`}
-  ${d?fbHtml(d):shut?`<button id="prShow">显示提示</button>`:`${q.story?`<p><b>用这个：</b>${esc(q.story)}</p>`:""}<ul>${(q.pts||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${q.guess?`<p style="background:var(--hotbg);padding:8px;border-radius:8px">${esc(q.guess)}</p>`:""}${q.tip?`<p class="note">${esc(q.tip)}</p>`:""}`}
+  ${d?fbHtml(d):shut?`<button id="prShow">显示提示</button>`:`
+    ${prac.usePts?`${q.story?`<p><b>用这个：</b>${esc(q.story)}</p>`:""}<ul>${(q.pts||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>${q.guess?`<p style="background:var(--hotbg);padding:8px;border-radius:8px">${esc(q.guess)}</p>`:""}${q.tip?`<p class="note">${esc(q.tip)}</p>`:""}`:""}
+    ${prac.useLLM?`<h2>LLM 提示</h2>${prac.llmBusy?`<p class="note">正在想…</p>`:prac.llm?`<ul>${prac.llm.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:prac.llmErr?`<p class="err">${esc(prac.llmErr)}</p><button id="prCueRetry">再试一次</button>`:`<button id="prCueRetry">生成提示</button>`}`:""}
+    ${!prac.usePts&&!prac.useLLM?`<p class="note">两种提示都关着，勾选上面任意一种就会显示。</p>`:""}`}
   <h2>你的回答</h2><p id="prAns" lang="en">${esc(said())||'<span class="note">说话后会出现在这里</span>'}</p>
-  <div class="row"><button id="prNext" class="${d?"main":""}">下一题</button><button id="prEnd">结束排练</button></div>`;
+  <div class="row"><button id="prNext" class="${d?"main":""}">下一题</button><button id="prEnd">结束</button></div>`;
+  modeBind();if($("prCueRetry"))$("prCueRetry").onclick=()=>{prac.llm=null;prac.llmErr="";maybeCue()};
   $("prRead").onclick=()=>speak(q.q);$("prHide").onchange=e=>{prac.hide=e.target.checked;prac.open=false;drawPrac()};
   if($("prShow"))$("prShow").onclick=()=>{prac.open=true;drawPrac()};
   if($("prDone"))$("prDone").onclick=()=>{prac.ms=pTime();prac.t0=0;prac.done=measure();drawPrac()};
@@ -228,7 +244,7 @@ function bankBind(){
   $("bkLoad").onclick=()=>$("bkFile").click();
   $("bkFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.questions)||!j.questions.length||j.questions.some(q=>!q.q))throw 0;await run("saveBank",{data:j});bank=null;toast("题库导入好了")}catch(x){toast(x.message||"这个文件不是题库")}drawPrac()};
   $("bkReset").onclick=async()=>{if(confirm("换回示例题库？你导入的题库会从程序里删掉。")){await go("saveBank",{data:null});bank=null;drawPrac()}};
-  for(const b of $("p-prac").querySelectorAll("[data-q]"))b.onclick=async()=>{const q=bank.questions.find(x=>x.id===b.dataset.q);if(!prac.on||!S.listening){prac.on=true;$("ask").hidden=true;await go("start",{text:"room"})}pick(q)};
+  for(const b of $("p-prac").querySelectorAll("[data-q]"))b.onclick=async()=>{const q=bank.questions.find(x=>x.id===b.dataset.q);if(!prac.on||!S.listening){prac.on=true;$("ask").hidden=true;await go("start",{text:S.settings.mode})}pick(q)};
 }
 
 // ---- settings ----

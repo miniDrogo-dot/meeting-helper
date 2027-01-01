@@ -9,7 +9,7 @@ A Windows program for people who work in English as a second language and find i
 - **Help with speaking up.** Type a thought in Chinese and get an English sentence to say. Ready-made lines for joining in, checking what was meant and buying time. A visible sign when someone asks you something, and when the room is quiet.
 - **My notes.** When someone asks about you, it finds the matching facts in notes you wrote. It looks things up and does not make things up.
 - **Meeting analysis.** Key points, decisions, questions put to you, your action items.
-- **Interview rehearsal.** One person reads the question, the other answers, with cues, a timer and feedback.
+- **Interview cues.** Face to face or in an online meeting, when a question is asked it shows prompts in real time, with a timer and feedback. Two kinds of prompt can be switched on or off separately: the points you prepared yourself, and LLM cues generated on your own computer from the question, your points and your notes.
 
 ## Use
 
@@ -29,7 +29,7 @@ Needs 64-bit Windows 10 or 11. 16 GB of memory is recommended. Meeting analysis 
 ## Using it fairly
 
 - Tell people before you transcribe a meeting, and check your employer's rules. See [Privacy](docs/PRIVACY.md).
-- Rehearsal is for practice and is not available in online meeting mode. The program does not write answers for you and has no way to hide itself. If you want captions or translation in a real interview, tell the interviewers first.
+- Interview cues are visible on screen and the program has no way to hide itself. LLM cues organise your own points and notes; they do not invent your experience. If you want captions, translation or cues in a real interview, tell the interviewers first.
 
 ## Build
 

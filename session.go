@@ -878,3 +878,39 @@ func (a *App) Review(q, points, answer string) (*Feedback, error) {
 	}
 	return &f, nil
 }
+
+// Cue gives short real-time prompts for an interview question the user is
+// being asked. It only organises the question, the user's own prepared
+// points and facts from the user's notes; it must not invent experience
+// or write a full answer to read aloud.
+func (a *App) Cue(question, points string) ([]string, error) {
+	if !a.models.Has("chat") {
+		return nil, fmt.Errorf("要先下载“会议分析”模型")
+	}
+	if !a.busyAI.CompareAndSwap(false, true) {
+		return nil, fmt.Errorf("还在忙上一件，请等一下")
+	}
+	defer a.busyAI.Store(false)
+	a.mu.Lock()
+	cards := matchNotes(a.cards, question)
+	a.mu.Unlock()
+	var facts []string
+	for _, c := range cards {
+		facts = append(facts, c.Facts...)
+	}
+	ctx, c := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer c()
+	sys := `你是面试实时提示助手。用户正在被问一道英文面试题，需要简短提示帮他组织回答。输出 cues 数组，3 到 5 条，每条一句中文要点，可带一个关键英文短语。只能用题目、他准备的要点和他的资料里的事实，不要编造他的经历、数字或公司信息；资料里没有的就提示他举自己的例子。不要写完整的逐字稿答案。`
+	user := "题目：" + question + "\n\n他准备的要点：\n" + points + "\n\n他的资料：\n" + strings.Join(facts, "\n")
+	out, err := a.chat.Ask(ctx, sys, user, chatOpt{maxTokens: 400, temp: 0.3, schema: listSchema("cues")})
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Cues []string `json:"cues"`
+	}
+	if err := json.Unmarshal([]byte(out), &r); err != nil || len(r.Cues) == 0 {
+		return nil, fmt.Errorf("提示不完整，请再点一次")
+	}
+	return r.Cues, nil
+}

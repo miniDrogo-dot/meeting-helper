@@ -1,0 +1,30 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build MeetingHelper.exe
+        shell: pwsh
+        env:
+          CGO_ENABLED: "1"
+          CC: gcc
+          CXX: g++
+        run: |
+          windres -I packaging -i packaging/app.rc -O coff -o rsrc_windows_amd64.syso
+          New-Item -ItemType Directory -Force dist | Out-Null
+          go build -trimpath -ldflags "-s -w -H windowsgui -extldflags=-static-libgcc" -o dist/MeetingHelper.exe .
+          $lib = go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-windows/v2
+          Copy-Item "$lib\lib\x86_64-pc-windows-gnu\onnxruntime.dll" dist/
+          Copy-Item "$lib\lib\x86_64-pc-windows-gnu\sherpa-onnx-c-api.dll" dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeetingHelper-exe
+          path: dist/
